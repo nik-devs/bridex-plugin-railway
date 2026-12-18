@@ -476,15 +476,15 @@ export default async function activate(ctx) {
   ctx.registerTool({
     name: "railway_variables",
     description:
-      "A Railway service's environment variables: list (values masked unless reveal=true — they are secrets), set (key and value; a value may reference another service, e.g. ${{Postgres.DATABASE_URL}}) or delete. Setting a variable redeploys the service unless skip_deploys=true.",
+      "A Railway service's environment variables: list (all names with masked values; with `key`, that one alone — and only then reveal=true shows its raw value: values are secrets, never shown all at once), set (key and value; a value may reference another service, e.g. ${{Postgres.DATABASE_URL}}) or delete. Setting a variable redeploys the service unless skip_deploys=true.",
     schema: {
       project: z.string().describe("project name or ID"),
       service: z.string().describe("service name or ID"),
       environment: z.string().optional().describe("default production"),
       action: z.enum(["list", "set", "delete"]).optional(),
-      key: z.string().optional(),
+      key: z.string().optional().describe("set/delete: the variable; list: only this one"),
       value: z.string().optional(),
-      reveal: z.boolean().optional().describe("list: show the raw values"),
+      reveal: z.boolean().optional().describe("list with key: show that variable's raw value"),
       skip_deploys: z.boolean().optional().describe("set: do not redeploy"),
     },
     async handler(a) {
@@ -495,9 +495,16 @@ export default async function activate(ctx) {
         const id = await projectId(a.project);
         const scope = scopeArgs(id, a);
         if (action === "list") {
-          const vars = await cliJson(["variable", "list", ...scope]);
-          const keys = Object.keys(vars ?? {}).sort();
-          return text(keys.map((k) => `${k}=${a.reveal ? vars[k] : mask(vars[k])}`).join("\n") || "(no variables)");
+          // one secret at a time: asked for one key with reveal, the list answered every value of the
+          // service in the clear — tokens of other services landed in the run's context and transcript
+          if (a.reveal && !a.key) throw new Error("reveal shows one variable's value: pass its `key` (list without reveal gives the names)");
+          const vars = (await cliJson(["variable", "list", ...scope])) ?? {};
+          if (a.key) {
+            if (!Object.prototype.hasOwnProperty.call(vars, a.key)) return text(`${a.key} is not set on ${a.service}`);
+            return text(`${a.key}=${a.reveal ? vars[a.key] : mask(vars[a.key])}`);
+          }
+          const keys = Object.keys(vars).sort();
+          return text(keys.map((k) => `${k}=${mask(vars[k])}`).join("\n") || "(no variables)");
         }
         if (action === "set") {
           // the value goes through stdin: never in a process list

@@ -31,7 +31,7 @@ the instance's other secrets never reach the CLI.
 | `railway_create` | a project, a service (empty, or from a Docker image or a GitHub repo) or a database (postgres, mysql, redis, mongo) |
 | `railway_deploy` | uploads a folder of the agent's workspace (`.gitignore` respected) to a service; waits up to 120 s, then follows the deployment in the background and wakes the agent in its conversation when it settles — the tail of the build or deploy log on failure |
 | `railway_logs` | deploy, build or http logs, latest deployment or a given one, with Railway's filter syntax |
-| `railway_variables` | list (values masked unless `reveal`), set (value through stdin, never in a process list), delete |
+| `railway_variables` | list (values masked; `key` lists that one alone, and `reveal` shows its value — never all values at once), set (value through stdin, never in a process list), delete |
 | `railway_service` | recent deployments, redeploy (optionally from source), restart, list domains, generate or attach a domain |
 
 A deploy folder must be inside the calling agent's workspace (by default its
